@@ -4,7 +4,7 @@ A scroll-driven 3D world of the shaggy white 2027 bird (the erosion bird) on a f
 
 - Scroll to move the camera through eight chapters: arrival, the summit, the face, inversion, the fold, dilation, recursion and 2027.
 - Tap or click the snow to make the bird walk there (W A S D also works).
-- Sound is off until you turn it on in the bottom right corner.
+- Sound is off until you turn it on in the bottom right corner. The soundtrack (`music.mp3`) loops and slows down in the dilation chapter.
 
 Built with three.js r160 (loaded from a CDN) and plain JavaScript, with no build step.
 

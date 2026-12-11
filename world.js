@@ -539,6 +539,8 @@ function updatePage(P, dt) {
 
 /* ---------------------------------------------------------------- sound: wind, a low drone, a clock, and a tone that climbs forever */
 const AU = { ctx: null, on: false, nextTick: 0 };
+const music = new Audio('music.mp3'); music.loop = true; music.preload = 'auto'; music.volume = .85;
+if ('preservesPitch' in music) music.preservesPitch = false; else if ('webkitPreservesPitch' in music) music.webkitPreservesPitch = false;
 function audioBuild() {
   const C = window.AudioContext || window.webkitAudioContext, ctx = AU.ctx = new C(), master = AU.master = ctx.createGain();
   master.gain.value = 0;
@@ -549,7 +551,7 @@ function audioBuild() {
   const wf = AU.windF = ctx.createBiquadFilter(); wf.type = 'bandpass'; wf.frequency.value = 420; wf.Q.value = .6;
   const wg = AU.windG = ctx.createGain(); wg.gain.value = .14; ws.connect(wf); wf.connect(wg); wg.connect(master); ws.start();
   const dl = AU.droneF = ctx.createBiquadFilter(); dl.type = 'lowpass'; dl.frequency.value = 130;
-  const dg = ctx.createGain(); dg.gain.value = .10; dl.connect(dg); dg.connect(master);
+  const dg = ctx.createGain(); dg.gain.value = 0; dl.connect(dg); dg.connect(master);
   [[55, 'sawtooth'], [55.5, 'sawtooth'], [82.6, 'triangle'], [27.5, 'sine']].forEach(([f, ty]) => { const o = ctx.createOscillator(); o.type = ty; o.frequency.value = f; o.connect(ty === 'sine' ? dg : dl); o.start(); });
   AU.shG = ctx.createGain(); AU.shG.gain.value = 0; AU.shG.connect(master);
   AU.sh = []; for (let k = 0; k < 7; k++) { const o = ctx.createOscillator(), g = ctx.createGain(); g.gain.value = 0; o.connect(g); g.connect(AU.shG); o.start(); AU.sh.push({ o, g }); }
@@ -572,7 +574,10 @@ function updateAudio(P) {
   if (!AU.on) return;
   const ctx = AU.ctx, t = ctx.currentTime, ph = ((S.s / 7 * 2 + S.t * .004) % 1 + 1) % 1, mv = clamp(Math.abs(S.sv) * 1.5, 0, 1);
   AU.sh.forEach((v, k) => { const x = (k / 7 + ph) % 1; v.o.frequency.setTargetAtTime(38 * Math.pow(2, x * 7), t, .04); v.g.gain.setTargetAtTime(Math.exp(-Math.pow((x - .5) / .16, 2) / 2) * .5, t, .04); });
-  AU.shG.gain.setTargetAtTime(.03 + .09 * mv, t, .2);
+  AU.shG.gain.setTargetAtTime(0, t, .2);
+  const rate = clamp(lerp(1, .72, P.dil), .5, 1);              // time dilation slows the tape down
+  if (Math.abs(music.playbackRate - rate) > .01) music.playbackRate = rate;
+  music.volume = clamp(.85 * lerp(1, .6, P.e > .9 ? 1 : 0), 0, 1);
   AU.windF.frequency.setTargetAtTime(300 + 380 * vn(S.t * .25, 2.2) + 500 * P.fold, t, .3);
   AU.windG.gain.setTargetAtTime((.09 + .1 * vn(S.t * .18, 6.1)) * lerp(1, .35, P.dil), t, .3);
   AU.droneF.frequency.setTargetAtTime(110 + 260 * Math.max(P.inv, P.fold, P.rec, P.e) + 500 * (S.burst > 0 ? 1 : 0), t, .25);
@@ -583,8 +588,8 @@ function setSound(on) {
   if (on && !AU.ctx) { try { audioBuild(); } catch (e) { return false; } }
   if (!AU.ctx) return false;
   const t = AU.ctx.currentTime; AU.on = on;
-  if (on) { AU.ctx.resume(); S.chap = Math.round(S.s); AU.master.gain.setTargetAtTime(.9, t, .5); }
-  else { AU.master.gain.setTargetAtTime(0, t, .12); setTimeout(() => { if (!AU.on) AU.ctx.suspend(); }, 600); }
+  if (on) { AU.ctx.resume(); S.chap = Math.round(S.s); AU.master.gain.setTargetAtTime(.55, t, .5); const p = music.play(); if (p && p.catch) p.catch(() => {}); }
+  else { AU.master.gain.setTargetAtTime(0, t, .12); music.pause(); setTimeout(() => { if (!AU.on) AU.ctx.suspend(); }, 600); }
   return true;
 }
 sndEl.addEventListener('click', e => {
@@ -732,7 +737,7 @@ function start() {
   if (!TEST) { last = t0 = performance.now(); requestAnimationFrame(loop); }
 }
 window.__world = {
-  ready: false, S, Q, bird, twin, portal, tick, render, pick, groundH, renderer,
+  ready: false, music, S, Q, bird, twin, portal, tick, render, pick, groundH, renderer,
   burst(still) { S.burst = .4; S.burstAmp = 1; if (still != null) { S.flash = 1; useStill(still); } },
   shot(s, secs, frames) { S.sForce = s; window.scrollTo(0, s * SEC); const n = Math.max(1, Math.round(secs * 30)); for (let i = 0; i < n; i++) { tick(1 / 30); if (i >= n - (frames || 1)) render(); } },
 };
